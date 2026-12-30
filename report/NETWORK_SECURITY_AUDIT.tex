@@ -1,0 +1,272 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[a4paper,margin=18mm,headheight=20pt]{geometry}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{titlesec}
+\usepackage{parskip}
+
+\definecolor{honey}{HTML}{B7791F}
+\definecolor{darkhoney}{HTML}{704214}
+\definecolor{ink}{HTML}{263238}
+\definecolor{muted}{HTML}{59656B}
+\definecolor{pale}{HTML}{FFF4D6}
+\definecolor{palered}{HTML}{FDECEC}
+\definecolor{redink}{HTML}{A52828}
+\definecolor{paleorange}{HTML}{FFF0DC}
+\definecolor{orangeink}{HTML}{98500A}
+\definecolor{paleyellow}{HTML}{FFF9D9}
+\definecolor{yellowink}{HTML}{745C00}
+\definecolor{lightgray}{HTML}{F2F4F5}
+\definecolor{linegray}{HTML}{D9DEE1}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=darkhoney,
+  urlcolor=darkhoney,
+  pdftitle={BeeChain Network and Data Security Audit},
+  pdfauthor={GitHub Copilot SDK in VS Code}
+}
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\textcolor{muted}{BEECHAIN / NETWORK SECURITY AUDIT}}
+\rhead{\small\textcolor{muted}{26 DEC 2026}}
+\cfoot{\small\textcolor{muted}{Local authorized assessment \quad|\quad \thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{linegray}\leaders\hrule height \headrulewidth\hfill}}
+\titleformat{\section}{\Large\bfseries\color{darkhoney}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\large\bfseries\color{ink}}{}{0em}{}
+\setlist[itemize]{leftmargin=1.5em,itemsep=3pt,topsep=3pt}
+\setlist[enumerate]{leftmargin=1.7em,itemsep=4pt,topsep=3pt}
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{lightgray},
+  frame=single,
+  rulecolor=\color{linegray},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  xleftmargin=5pt,
+  xrightmargin=5pt,
+  framexleftmargin=4pt,
+  framexrightmargin=4pt,
+  aboveskip=5pt,
+  belowskip=5pt
+}
+\newcommand{\sevhigh}{\colorbox{palered}{\textcolor{redink}{\textbf{HIGH}}}}
+\newcommand{\sevmed}{\colorbox{paleyellow}{\textcolor{yellowink}{\textbf{MEDIUM}}}}
+\newcommand{\metric}[2]{%
+  \fcolorbox{linegray}{pale}{\begin{minipage}[c][15mm][c]{0.18\textwidth}\centering
+  {\Large\bfseries\textcolor{darkhoney}{#1}}\\[-1pt]
+  {\footnotesize\textcolor{muted}{#2}}
+  \end{minipage}}}
+\newcommand{\testitem}[3]{\textbf{#1} & #2 & #3\\}
+\newcommand{\finding}[5]{%
+  \subsection*{#1 \hfill #2}
+  \textbf{Affected:} #3\\
+  \textbf{What was confirmed:} #4\\
+  \textbf{Recommendation:} #5
+  \vspace{4pt}\hrule\vspace{5pt}
+}
+
+\begin{document}
+\pagenumbering{gobble}
+
+\begin{titlepage}
+\thispagestyle{empty}
+\vspace*{17mm}
+{\Large\textcolor{honey}{BEECHAIN \quad / \quad SECURITY REVIEW}}\par
+\vspace{12mm}
+{\Huge\bfseries\color{ink}Network \& Data\\Security Audit}\par
+\vspace{5mm}
+{\Large\color{muted}Part 2 \textemdash\ Local Hyperledger Fabric deployment}\par
+\vspace{12mm}
+\color{honey}\rule{\textwidth}{2pt}\color{ink}
+\vspace{10mm}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{36mm}X}
+Assessment date & 26 December 2026\\
+Project & BeeChain, local Docker Fabric network and browser demonstration\\
+Auditor & [Add your name before sharing]\\
+AI assistance & GitHub Copilot SDK in VS Code\\
+Scope & Network identity provisioning, key access, endorsement availability, data rules, and demo verification\\
+\end{tabularx}
+\vfill
+\colorbox{pale}{\parbox{0.94\textwidth}{\textbf{\textcolor{darkhoney}{Assessment at a glance}}\par
+The two-organization endorsement control blocked writes during an Org2 peer outage, and the real-network scenario passed 20/20. However, the local test network exposes a lab signing key to unprivileged client processes, permits the Org2 CA administrator to register lab identities, and allows future-dated or empty-evidence batches to become trusted after the remaining evidence is supplied.}}
+\vspace{12mm}
+{\small\color{muted}Authorized testing was limited to the project owner's local BeeChain setup. This report is not a production certification or independent third-party assessment.}
+\end{titlepage}
+\clearpage
+\pagenumbering{arabic}
+
+\section{Executive summary}
+
+\begin{center}
+\metric{0}{Critical}\hfill
+\metric{4}{High}\hfill
+\metric{4}{Medium}\hfill
+\metric{20/20}{Live scenario}
+\end{center}
+\vspace{6pt}
+
+Eight findings were confirmed: four High and four Medium. The most consequential evidence was a future-harvest batch and a batch with an empty lab-results object each returning \texttt{trusted=true} after current PASS/certificate evidence. A FAIL was also superseded by a PASS from the same lab identity, after which the certified batch returned trusted.
+
+\subsection*{What worked}
+\begin{itemize}
+\item The endorser policy refused a write while \texttt{peer-org2} was stopped.
+\item The peer was restarted immediately after the outage test.
+\item All 20 existing live Fabric scenario tests passed after recovery.
+\item The demo displayed warnings for an uncertified product, a latest lab FAIL, and a recalled asset.
+\end{itemize}
+
+\subsection*{What needs priority attention}
+\begin{enumerate}
+\item Remove broad client access to organization signing keys.
+\item Split role administration across independently controlled organizations/CA administrators.
+\item Reject impossible/future harvest dates and require meaningful laboratory result schemas.
+\item Prevent a single lab identity from silently overturning a FAIL.
+\end{enumerate}
+
+\subsection*{Scope and test conditions}
+The local Fabric network was already running when testing began. The existing Docker volume and ledger were retained; \texttt{docker compose down -v} was not run because it deletes persistent ledger data. Tests were run against the existing local deployment. Audit transaction records remain in that ledger.
+
+\section{Findings}
+
+\finding{NWA-01 \quad Private key readable by client}{\sevhigh}{\texttt{network/enroll.sh:50}; \texttt{network/docker-compose.yml:8--19,161--164}}{The shared \texttt{/net} volume is made world-readable and mounted into the client. A check as UID/GID 65534 confirmed the lab keystore file was readable. Key contents were not displayed.}{Remove recursive world-readable permissions. Split credentials into per-organization/service volumes and mount only the exact required certificate/key files. Never mount lab or CA-admin private keys into the client.}
+
+\finding{NWA-02 \quad CA administrator can register a lab identity}{\sevhigh}{\texttt{network/enroll.sh:14--23}; \texttt{network/docker-compose.yml:5--7}}{The local Org2 CA administrator successfully registered a client identity with the \texttt{beechain.role=lab} enrollment attribute. This demonstrates that the Org2 administrator can create a lab-role identity. The test identity was not enrolled for a certificate; its registration record may still exist.}{Give lab, certification, CTAB, and INSSPA separate organizations/CAs and independently administered registration. Restrict registrar rights and allowed identity attributes.}
+
+\finding{NWA-03 \quad Future harvest can verify as trusted}{\sevhigh}{\texttt{lib/beechain.js:92--106,451--505}}{A batch with harvest date 2030-01-01 was accepted. After a current PASS result and current certificate, verification returned \texttt{trusted=true}.}{Reject harvest dates later than the transaction date. Enforce chronology across harvest, sampling, packaging, certificate issue, and event timestamps.}
+
+\finding{NWA-04 \quad FAIL can be replaced by PASS}{\sevhigh}{\texttt{lib/beechain.js:269--282,463--470}}{The same lab identity submitted FAIL and then PASS. The batch changed from \texttt{FAILED\_TEST} to \texttt{TESTED}; after certification, verification returned \texttt{trusted=true}. No independent review is required.}{Require a correction reason, evidence, and separate reviewer or second laboratory before a FAIL can be superseded. Preserve the original FAIL as a non-overwritable safety signal.}
+
+\finding{NWA-05 \quad Weak enrollment secrets and cleartext CA traffic}{\sevmed}{\texttt{network/enroll.sh:14--23}; \texttt{network/docker-compose.yml:5--7}}{Configuration uses simple/reused demonstration credentials and HTTP for CA enrollment. Any party able to observe/access the Docker network may be able to capture or reuse enrollment material. Secret values are intentionally omitted from this report.}{Use unique, high-entropy, one-time enrollment secrets; rotate bootstrap credentials; restrict CA network access; enable TLS with certificate verification.}
+
+\finding{NWA-06 \quad Chaincode service connection lacks TLS}{\sevmed}{\texttt{network/setup.sh:21}; \texttt{network/Dockerfile.chaincode:8}}{The CCAAS connection is configured with \texttt{tls\_required:false}; the chaincode server is started without TLS credentials/options. Peer and orderer TLS are enabled, but this service link is not protected equivalently.}{Configure mutual TLS for the chaincode service and enable \texttt{tls\_required:true}.}
+
+\finding{NWA-07 \quad Producer data visible to retailer/channel members}{\sevmed}{\texttt{lib/beechain.js:442--449}; channel policy/configuration}{A retailer-role read of \texttt{GetProvenance} returned the producer identity, apiary ID, product type, and event history. This matches the present shared-channel/public-read design but may disclose commercially or personally sensitive data.}{Use private data collections or separate channels for sensitive producer/commercial fields. Document which provenance fields are intentionally public.}
+
+\finding{NWA-08 \quad Demo inserts user text as HTML}{\sevmed}{\texttt{demo/beechain-demo.html:116,119--131}}{The demo interpolates contract values into \texttt{innerHTML}. A harmless \texttt{<b>hello</b>} input rendered as an actual bold element. Active script execution was not tested.}{Render user-controlled values through \texttt{textContent} or safe DOM construction; do not concatenate untrusted values into \texttt{innerHTML}.}
+
+\section{Test results}
+
+\subsection*{Existing live network scenario}
+\textbf{Command:} \texttt{docker compose run --rm client node scenario.js}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{p{12mm}X p{25mm}}
+\toprule
+\textbf{Test} & \textbf{Scenario} & \textbf{Result}\\
+\midrule
+\testitem{R1}{Producer creates batch}{PASS}
+\testitem{R2}{Transfer to collection center}{PASS}
+\testitem{R3}{Untested batch cannot be certified}{PASS}
+\testitem{R4--R6}{Lab PASS, certification, and transfer to packager}{PASS}
+\testitem{R7--R9}{Dilution rejected; lot created; trusted read}{PASS}
+\testitem{R10--R14}{Role separation and consumer write refusal}{PASS}
+\testitem{R15}{One organization alone cannot endorse}{PASS}
+\testitem{R16}{Concurrent stock use creates only one lot}{PASS}
+\testitem{R17}{Both organizations return same data}{PASS}
+\testitem{R18--R20}{Later FAIL, Arabic-ID recall, recalled dispatch blocked}{PASS}
+\bottomrule
+\end{tabularx}
+\end{center}
+\begin{center}
+\colorbox{pale}{\parbox{0.92\textwidth}{\centering\Large\textbf{20/20 passed on the real network}}}
+\end{center}
+
+\subsection*{Outage control}
+\textbf{Action:} Stopped \texttt{peer-org2}, attempted a producer write, and restarted the peer in a cleanup step.
+
+\begin{lstlisting}
+REFUSED 10 ABORTED: failed to collect enough transaction endorsements
+...
+Container beechain-peer-org2-1 Started
+\end{lstlisting}
+
+\textbf{Assessment:} The write was not committed while Org2 was offline. The peer was restored and all services were confirmed running.
+
+\subsection*{Positive controls and exploit checks}
+\begin{tabularx}{\textwidth}{p{42mm}X p{23mm}}
+\toprule
+\textbf{Test} & \textbf{Observed result} & \textbf{Assessment}\\
+\midrule
+Client reads lab keystore & Non-root UID 65534 could read the file; key value was not printed. & Finding confirmed\\
+Org2 admin registers lab role & Registration command succeeded for temporary lab identity. & Finding confirmed\\
+Future harvest date & 2030 batch with current PASS/certificate returned \texttt{trusted=true}. & Finding confirmed\\
+Empty lab result & PASS with \texttt{\{\}} plus certificate returned \texttt{trusted=true}. & Finding confirmed\\
+FAIL followed by PASS & State moved from \texttt{FAILED\_TEST} to \texttt{TESTED}; certified verdict was trusted. & Finding confirmed\\
+Retailer provenance read & Producer ID, apiary ID, type, and event count were returned. & Privacy exposure confirmed\\
+Peer outage & Write refused for insufficient endorsements; peer restored. & Control passed\\
+\bottomrule
+\end{tabularx}
+
+\subsection*{Selected exact terminal evidence}
+\begin{lstlisting}
+AUDIT-PROOF-MY4MEDYS-FUTURE harvest=2030-01-01
+results={"moisture":17.8} trusted=true labPassed=true certificate=true
+
+AUDIT-PROOF-MY4MEDYS-EMPTY harvest=2026-12-26
+results={} trusted=true labPassed=true certificate=true
+
+AFTER_FAIL FAILED_TEST FAIL
+AFTER_PASS TESTED PASS
+VERDICT_AFTER_PASS {"trusted":true,"labPassed":true,"validCertificate":true}
+\end{lstlisting}
+
+\section{Browser demo evidence}
+
+The demo correctly warned when the latest lab result was FAIL and when the batch was recalled. The figures below are screenshots captured from the local browser demo during the audit.
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.93\textwidth]{network-audit-lab-fail.png}
+\caption{Failed lab result: the demo reports \textit{Warning: not verified} and shows the latest lab check as failed.}
+\end{figure}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.93\textwidth]{network-audit-recall.png}
+\caption{Recall: the demo reports the asset as withdrawn and \textit{Warning: not verified}.}
+\end{figure}
+
+\clearpage
+\section{Mitigation roadmap}
+
+\begin{enumerate}
+\item \textbf{Immediate: key isolation.} Remove world-readable permission changes; separate key mounts by organization; stop exposing lab and administrator keys to the client.
+\item \textbf{Immediate: role governance.} Limit registrar privileges and move sensitive roles to independent organizations and CAs.
+\item \textbf{Immediate: false-trust rules.} Reject future harvest dates and validate lab-result schemas before recording a PASS.
+\item \textbf{High priority: result correction policy.} Prevent a lab from silently reversing its own FAIL; require a separately authorized reviewer and audit reason.
+\item \textbf{High priority: transport security.} Enable verified TLS for CA enrollment and peer-to-chaincode communication.
+\item \textbf{Next: data minimization.} Classify producer data and move non-public attributes to Fabric private data collections.
+\item \textbf{Next: UI output handling.} Replace string-built HTML with escaped text/DOM APIs and add regression tests.
+\end{enumerate}
+
+\subsection*{Operational notes}
+\begin{itemize}
+\item The test network was reused; \texttt{docker compose down -v} was not run to preserve its existing volume and ledger.
+\item Test batches, certificates, and events with IDs prefixed \texttt{AUDIT-} remain on the local ledger.
+\item Temporary CA identity \texttt{fakelab-audit} was registered. A revoke request reported no certificates; its registration may still exist.
+\item The demo server at port 8080 used the wrong document root and could not load \texttt{../lib/beechain.js}. Serving the repository root at port 8081 fixed the path; browser checks then completed.
+\item The screenshot files are also available separately as \path{report/network-audit-lab-fail.png} and \path{report/network-audit-recall.png}.
+\end{itemize}
+
+\section{Conclusion}
+
+The endorsement outage check and the repository's 20 live Fabric scenarios passed. Those controls are useful but do not prevent all false or unsafe data from being accepted. The highest priorities are protecting signing keys, separating CA administration, enforcing evidence chronology and schemas, and preventing single-lab FAIL-to-PASS reversals. The demo also needs safe output rendering, and data visibility should be an explicit production policy.
+
+\vspace{4pt}
+\hrule
+\vspace{5pt}
+{\footnotesize\color{muted}Full source notes: \texttt{NETWORK\_SECURITY\_AUDIT.md}. Contract-focused companion audit: \texttt{SECURITY\_AUDIT.md}.}
+
+\end{document}
